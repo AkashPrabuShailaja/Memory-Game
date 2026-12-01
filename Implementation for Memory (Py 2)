@@ -1,0 +1,120 @@
+# implementation of card game - Memory
+
+import simplegui
+import random
+
+CARD_WIDTH = 50
+CARD_HEIGHT = 100
+NUM_CARDS = 16
+
+# globals
+deck = []
+exposed = []
+state = 0
+turns = 0
+card1_idx = None
+card2_idx = None
+
+
+# helper function to initialize globals
+def new_game():
+    global deck, exposed, state, turns, card1_idx, card2_idx
+    deck = list(range(8)) + list(range(8))
+    random.shuffle(deck)
+    exposed = [False] * NUM_CARDS
+    state = 0
+    turns = 0
+    card1_idx = None
+    card2_idx = None
+    label.set_text("Turns = " + str(turns))
+
+
+# define event handlers
+def mouseclick(pos):
+    global state, turns, card1_idx, card2_idx
+
+    # Determine which card (0..15) was clicked
+    card_idx = pos[0] // CARD_WIDTH
+    if card_idx < 0 or card_idx >= NUM_CARDS:
+        return
+
+    # Ignore clicks on already-exposed cards
+    if exposed[card_idx]:
+        return
+
+    if state == 0:
+        # First card of the game
+        exposed[card_idx] = True
+        card1_idx = card_idx
+        state = 1
+
+    elif state == 1:
+        # Second card of the current turn
+        exposed[card_idx] = True
+        card2_idx = card_idx
+        turns += 1
+        label.set_text("Turns = " + str(turns))
+        state = 2
+
+    elif state == 2:
+        # Start of a new turn after two cards were previously revealed
+        if deck[card1_idx] != deck[card2_idx]:
+            exposed[card1_idx] = False
+            exposed[card2_idx] = False
+
+        exposed[card_idx] = True
+        card1_idx = card_idx
+        card2_idx = None
+        state = 1
+
+
+# cards are logically 50x100 pixels in size
+def draw(canvas):
+    for i in range(NUM_CARDS):
+        x_left = i * CARD_WIDTH
+        x_right = x_left + CARD_WIDTH
+
+        if exposed[i]:
+            # Face-up card background and number
+            canvas.draw_polygon(
+                [
+                    (x_left, 0),
+                    (x_right, 0),
+                    (x_right, CARD_HEIGHT),
+                    (x_left, CARD_HEIGHT),
+                ],
+                1,
+                "Black",
+                "White",
+            )
+            text = str(deck[i])
+            text_width = frame.get_canvas_textwidth(text, 40)
+            text_x = x_left + (CARD_WIDTH - text_width) / 2
+            canvas.draw_text(text, (text_x, 63), 40, "Black")
+        else:
+            # Face-down green card with border
+            canvas.draw_polygon(
+                [
+                    (x_left, 0),
+                    (x_right, 0),
+                    (x_right, CARD_HEIGHT),
+                    (x_left, CARD_HEIGHT),
+                ],
+                2,
+                "Black",
+                "Green",
+            )
+
+
+# create frame and add a button and labels
+frame = simplegui.create_frame("Memory", 800, 100)
+frame.add_button("Reset", new_game)
+label = frame.add_label("Turns = 0")
+
+# register event handlers
+frame.set_mouseclick_handler(mouseclick)
+frame.set_draw_handler(draw)
+
+# get things rolling
+new_game()
+frame.start()
